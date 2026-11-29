@@ -19,7 +19,7 @@ export function larryWhereLink(
 ): { show: boolean; label: string; note: string };
 
 export function applyLarryWhere(
-  link: { hidden: boolean; title?: string } | null | undefined,
+  link: { hidden: boolean | string; title?: string } | null | undefined,
   storage: Pick<Storage, "getItem"> | null | undefined,
   now?: number,
 ): { show: boolean; label: string; note: string };
@@ -27,7 +27,7 @@ export function applyLarryWhere(
 export function showLarryWhere(
   bye:
     | {
-        hidden: boolean;
+        hidden: boolean | string;
         textContent: string;
         classList?: { add: (name: string) => void };
       }
@@ -58,8 +58,8 @@ export function dragRelease(drop: {
 }): "snap" | "toss" | "dock";
 
 export function applyTrashDrop(opts: {
-  root?: { hidden: boolean; classList: { remove: (...names: string[]) => void } } | null;
-  bye?: { hidden: boolean; classList: { add: (name: string) => void } } | null;
+  root?: { hidden: boolean | string; classList: { remove: (...names: string[]) => void } } | null;
+  bye?: { hidden: boolean | string; classList: { add: (name: string) => void } } | null;
   byeLine?: { textContent: string } | null;
   storage?: Pick<Storage, "getItem" | "setItem"> | null;
   now?: Date;
@@ -68,7 +68,7 @@ export function applyTrashDrop(opts: {
 }): { line: string; until: number };
 
 export function presentLarry(
-  root: { hidden: boolean } | null | undefined,
+  root: { hidden: boolean | string } | null | undefined,
   storage: Pick<Storage, "getItem"> | null | undefined,
   now?: number,
 ): boolean;
