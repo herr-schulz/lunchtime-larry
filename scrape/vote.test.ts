@@ -17,8 +17,13 @@ import {
   mineHasPick,
   nextMineForPick,
   normalizeNick,
+  deriveRoundKey,
   generateRoundCode,
+  loadRoundKeyCache,
   nicksFor,
+  roundKeyFor,
+  saveRoundCode,
+  saveRoundKeyCache,
   stuffedBallots,
   normalizeRoundCode,
   type VoteRecord,
@@ -359,8 +364,69 @@ describe("thursday market", () => {
   });
 });
 
+describe("round key", () => {
+  function memoryStorage() {
+    const map = new Map<string, string>();
+    return {
+      getItem: (key: string) => (map.has(key) ? map.get(key)! : null),
+      setItem: (key: string, value: string) => {
+        map.set(key, String(value));
+      },
+      removeItem: (key: string) => {
+        map.delete(key);
+      },
+    };
+  }
+
+  it("derives the same key for the same word and a different key for another word", async () => {
+    const word = "aiteam";
+    const first = await deriveRoundKey(word);
+    const second = await deriveRoundKey(word);
+    expect(first === second).toBe(true);
+    expect(/^[a-f0-9]{64}$/.test(first)).toBe(true);
+    expect(first === (await deriveRoundKey("otherword"))).toBe(false);
+  });
+
+  it("drops a stale cached key when the same word is saved again", async () => {
+    const previous = globalThis.localStorage;
+    globalThis.localStorage = memoryStorage() as unknown as Storage;
+    try {
+      const stale = "ab".repeat(32);
+      saveRoundKeyCache("otherword", stale);
+      expect(loadRoundKeyCache("otherword")).toBe(stale);
+      saveRoundCode("aiteam");
+      expect(loadRoundKeyCache("otherword")).toBe("");
+      expect(loadRoundKeyCache("aiteam")).toBe("");
+      const key = await roundKeyFor("aiteam");
+      expect(key === (await deriveRoundKey("aiteam"))).toBe(true);
+      expect(key === (await roundKeyFor("aiteam"))).toBe(true);
+      expect(key === stale).toBe(false);
+      expect(votesPath("2026-12-07", "aiteam")).toBe("");
+    } finally {
+      globalThis.localStorage = previous;
+    }
+  });
+});
+
 describe("round rules", () => {
   const rules = JSON.parse(readFileSync("database.rules.json", "utf8")).rules;
+
+  it("rejects a plaintext round word on present and votes", () => {
+    const present = rules.present.$code;
+    const votes = rules.votes.$key;
+    for (const rule of [
+      present[".validate"],
+      present.$day[".read"],
+      present.$day[".write"],
+      present.$day.$uid[".write"],
+      votes[".validate"],
+      votes.$child.$slot[".write"],
+    ]) {
+      expect(rule).toMatch(/\[a-f0-9\]\{64\}/);
+      expect(rule).not.toMatch(/\[a-z0-9-\]\{0,22\}/);
+    }
+    expect(votesPath("2026-12-07", "aiteam")).toBe("");
+  });
 
   it("writes ballots only under a round key, never on a bare date", () => {
     expect(rules.votes[".read"]).toBeUndefined();

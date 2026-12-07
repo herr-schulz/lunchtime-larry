@@ -69,6 +69,7 @@ import {
   normalizeNick,
   normalizeRoundCode,
   saveIntroSeen,
+  roundKeyFor,
   saveNick,
   saveRoundCode,
   saveVoteOptIn,
@@ -924,7 +925,7 @@ function askNick({ migrate = false } = {}) {
     nickInput.focus({ preventScroll: true });
   });
   return new Promise((resolve) => {
-    const onClose = () => {
+    const onClose = async () => {
       nickDialog.removeEventListener("close", onClose);
       roundMigrateLock = false;
       if (nickHeading) nickHeading.textContent = "Dein Spitzname";
@@ -935,6 +936,14 @@ function askNick({ migrate = false } = {}) {
       }
       saveNick(nickInput.value);
       saveRoundCode(roundInput?.value || "");
+      const word = loadRoundCode();
+      if (word) {
+        try {
+          await roundKeyFor(word);
+        } catch {
+          /* listener derives the same word again */
+        }
+      }
       resolve(loadNick());
     };
     nickDialog.addEventListener("close", onClose, { once: true });
