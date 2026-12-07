@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "linkedom": "^0.18.15",
-    "playwright": "^1.65.1"
+    "playwright": "^1.65.2"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
