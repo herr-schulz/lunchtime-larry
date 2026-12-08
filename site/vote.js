@@ -335,21 +335,42 @@ export async function deriveRoundKey(code) {
   return bytesToHex(bits);
 }
 
-export function loadRoundKeyCache(code) {
+/** Cached entry is `word|key`. A key whose word does not match is not this room. */
+function readCachedRoundKey() {
   try {
     const raw = localStorage.getItem(ROUND_KEY_CACHE) || "";
-    const [storedCode, key] = raw.split("|");
-    if (storedCode === code && ROUND_KEY_RE.test(key || "")) return key;
+    const pipe = raw.indexOf("|");
+    if (pipe <= 0) return null;
+    const code = raw.slice(0, pipe);
+    const key = raw.slice(pipe + 1);
+    if (!code || !ROUND_KEY_RE.test(key)) return null;
+    return { code, key };
+  } catch {
+    return null;
+  }
+}
+
+function dropCachedRoundKey() {
+  try {
+    localStorage.removeItem(ROUND_KEY_CACHE);
   } catch {
     /* private mode */
   }
-  return "";
+}
+
+export function loadRoundKeyCache(code) {
+  const normalized = normalizeRoundCode(code);
+  if (!normalized) return "";
+  const cached = readCachedRoundKey();
+  if (!cached || cached.code !== normalized) return "";
+  return cached.key;
 }
 
 export function saveRoundKeyCache(code, key) {
-  if (!normalizeRoundCode(code) || !ROUND_KEY_RE.test(key)) return;
+  const normalized = normalizeRoundCode(code);
+  if (!normalized || !ROUND_KEY_RE.test(key)) return;
   try {
-    localStorage.setItem(ROUND_KEY_CACHE, `${code}|${key}`);
+    localStorage.setItem(ROUND_KEY_CACHE, `${normalized}|${key}`);
   } catch {
     /* private mode */
   }
@@ -360,6 +381,8 @@ export async function roundKeyFor(code = loadRoundCode()) {
   if (!normalized) return "";
   const cached = loadRoundKeyCache(normalized);
   if (cached) return cached;
+  // Move-ticket overwrite leaves the previous word's key here. Do not reuse it.
+  dropCachedRoundKey();
   const key = await deriveRoundKey(normalized);
   saveRoundKeyCache(normalized, key);
   return key;
@@ -380,7 +403,11 @@ export function saveRoundCode(raw) {
     if (!code) {
       localStorage.removeItem(ROUND_KEY);
       localStorage.removeItem(ROUND_KEY_CACHE);
-    } else localStorage.setItem(ROUND_KEY, code);
+    } else {
+      localStorage.setItem(ROUND_KEY, code);
+      const cached = readCachedRoundKey();
+      if (!cached || cached.code !== code) dropCachedRoundKey();
+    }
   } catch {
     /* private mode */
   }
